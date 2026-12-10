@@ -1,0 +1,29 @@
+/* The circular links have a stationary hit area and a moving visual surface. */
+.intro { max-width: 1440px; padding: 12vw 12% 10vw; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8%; }
+.intro-large { font-size: clamp(28px, 2.55vw, 40px); line-height: 1.45; letter-spacing: -.025em; }
+.intro-side { font-size: 16px; line-height: 1.65; }
+.magnetic-zone { width: 200px; height: 200px; display: grid; place-items: center; position: relative; }
+.intro-side .magnetic-zone { margin: 30px auto 0; }
+.round.magnetic, .footer-button.magnetic { position: relative; width: 144px; height: 144px; margin: 0; overflow: hidden; display: grid; place-items: center; isolation: isolate; border-radius: 50%; color: white; background: #1c1d20; transition: none; will-change: transform; }
+.footer-button.magnetic { background: #455ce9; }
+.magnetic-fill { position: absolute; z-index: -1; width: 160%; height: 160%; bottom: -165%; left: -30%; border-radius: 45%; background: #455ce9; transition: transform .55s cubic-bezier(.65,0,.35,1); }
+.footer-button .magnetic-fill { background: #334ad0; }
+.magnetic:hover .magnetic-fill, .magnetic:focus-visible .magnetic-fill, .magnetic.is-dragging .magnetic-fill { transform: translateY(-100%); }
+.magnetic-label { display: block; font-size: 15px; white-space: nowrap; will-change: transform; }
+.magnetic:focus-visible { outline: 2px solid #455ce9; outline-offset: 5px; }
+.footer-magnetic-zone { margin: -42px 5% -100px auto; z-index: 2; }
+.work { padding-left: 12%; padding-right: 12%; }
+@media(max-width: 700px) {
+  .intro { padding: 100px 12% 60px; display: block; }
+  .intro-large { font-size: 24px; line-height: 1.48; }
+  .intro-side { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px; margin-top: 65px; }
+  .intro-side p { align-self: start; margin: 0; }
+  .intro-side .magnetic-zone { margin: 0 0 0 auto; width: 170px; height: 170px; }
+  .footer-magnetic-zone { width: 170px; height: 170px; margin: -20px 0 -85px auto; }
+  .work { padding: 20px 6% 100px; }
+}
+@media(max-width: 390px) {
+  .intro { padding-left: 8%; padding-right: 8%; }
+  .intro-side .magnetic-zone { width: 144px; height: 144px; }
+}
+@media(prefers-reduced-motion: reduce) { .magnetic, .magnetic-label { transform: none !important; } }

@@ -1,0 +1,99 @@
+/* About: a portrait that opens gradually as the reader moves down the page. */
+.about-page { max-width: 1200px; }
+.about-page .about-rule { margin: clamp(95px, 7vw, 108px) 0; }
+.about-orb { position: absolute; right: 12%; top: 50%; width: clamp(145px, 12vw, 180px); aspect-ratio: 1; border-radius: 50%; background: #455ce9; transform: translateY(-50%); overflow: hidden; isolation: isolate; pointer-events: none; }
+.about-orbit { position: absolute; inset: 10%; border: 1px solid rgba(255,255,255,.56); border-radius: 50%; animation: about-orbit-turn 22s linear infinite; }
+.about-orbit::after { content: ''; position: absolute; top: 50%; right: -3px; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #fff; }
+.about-signature { position: absolute; inset: 0; mix-blend-mode: screen; }
+.about-signature img { position: absolute; left: 50%; top: 50%; width: 250%; max-width: none; height: auto; filter: grayscale(1) invert(1) brightness(1.8) contrast(1.15); transform: translate(-50%, -50%) scale(.3); }
+.about-copy .explore-note { margin: 26px 0 0; color: #929296; font-size: 16px; line-height: 1.5; }
+@keyframes about-orbit-turn { to { transform: rotate(360deg); } }
+.about-page .about-body { grid-template-columns: minmax(180px, .8fr) minmax(0, 2.2fr); gap: clamp(55px, 6vw, 100px); align-items: start; }
+.about-copy { max-width: 270px; font-size: 16px; line-height: 1.65; }
+.about-copy p { margin: 0; }
+.about-portrait { width: 90%; aspect-ratio: .96; justify-self: end; margin: 0; overflow: hidden; clip-path: inset(var(--photo-inset-y, 0%) var(--photo-inset-x, 0%)); }
+.about-body .about-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 47% 55%; transform: scale(var(--photo-scale, 1.22)); }
+.about-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8vw; margin-top: clamp(105px, 11vw, 160px); padding-top: 48px; border-top: 1px solid #d8d8d8; }
+.about-more h2 { max-width: 450px; margin: 0; font-size: clamp(38px, 4.4vw, 65px); line-height: 1.08; font-weight: 400; letter-spacing: -.04em; }
+.about-more-copy { max-width: 440px; font-size: 17px; line-height: 1.65; }
+.about-more-copy p { margin: 0 0 1.25em; }
+
+/* The original signature is isolated from its white paper by the shared SVG filter. */
+footer .footer-signature { position: absolute; z-index: 0; top: 55px; right: 5%; width: min(60vw, 790px); height: auto; background: none; border-radius: 0; filter: url(#signature-ink-clean) invert(1); opacity: .16; pointer-events: none; }
+.footer-top, .footer-rule, .footer-contact-links, .footer-bottom { position: relative; z-index: 1; }
+.footer-top { min-height: 130px; align-items: center; }
+.footer-top h2 { position: relative; margin: 0; font-size: clamp(42px, 6vw, 84px); }
+.footer-contact-links { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 90px; }
+.contact-pill { position: relative; z-index: 0; display: inline-flex; align-items: center; justify-content: center; min-height: 64px; padding: 0 27px; overflow: hidden; isolation: isolate; border: 1px solid #5a5b60; border-radius: 999px; color: white; font-size: 15px; text-decoration: none; transition: border-color .45s ease; }
+.contact-ink {
+  position: absolute; z-index: -1; pointer-events: none;
+  width: 136%; height: 190%; left: -18%; top: -45%;
+  border-radius: 50%; background: #455ce9; transform: translateY(82%);
+}
+:is(.contact-pill, .filters .filter)[data-wave] .contact-ink { transition: transform .56s cubic-bezier(.55,.05,.24,1); }
+:is(.contact-pill, .filters .filter)[data-wave="in"] .contact-ink { transform: translateY(0); }
+:is(.contact-pill, .filters .filter)[data-wave="out"] .contact-ink { transform: translateY(-82%); }
+.contact-pill[data-wave="in"], .contact-pill:focus-visible { border-color: #455ce9; }
+.contact-pill:active { background-color: #455ce9; }
+.contact-pill:focus-visible, .contact-text-link:focus-visible { outline: 2px solid white; outline-offset: 5px; }
+.footer-bottom { margin-top: 100px; }
+
+/* Contact retains the site's spacious dark setting without a duplicated footer headline. */
+.contact-page { min-height: 78vh; overflow: hidden; }
+.contact-inner { padding-bottom: 120px; }
+.contact-title { position: relative; min-height: 200px; }
+.contact-title h1 { position: relative; z-index: 1; margin-bottom: 100px; }
+.contact-title h1 span { font-size: .45em; }
+.contact-title .contact-signature { position: absolute; z-index: 0; top: -80px; right: -5%; width: min(55vw, 650px); height: auto; background: none; border-radius: 0; filter: url(#signature-ink-clean) invert(1); opacity: .19; pointer-events: none; }
+.contact-body { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 60px; padding-top: 48px; }
+.contact-group p { margin: 0 0 25px; color: #a5a5a8; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+.contact-text-link { display: block; width: fit-content; margin-bottom: 18px; color: white; font-size: clamp(17px, 2vw, 24px); line-height: 1.3; text-decoration: none; }
+.contact-text-link span { display: inline-block; transition: transform .35s ease; }
+.contact-text-link:hover span, .contact-text-link:focus-visible span { transform: translate(4px, -4px); }
+.contact-text-link::after { content: ''; display: block; width: 100%; height: 1px; margin-top: 5px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.2,.7,.2,1); }
+.contact-text-link:hover::after, .contact-text-link:focus-visible::after { transform: scaleX(1); }
+body.contact .footer-sheet { padding-top: 40px; }
+body.contact .footer-top, body.contact .footer-magnetic-zone, body.contact .footer-rule, body.contact .footer-contact-links, body.contact .footer-signature { display: none; }
+body.contact .footer-bottom { margin-top: 0; padding-top: 35px; border-top: 1px solid #555; }
+
+@media (min-width: 701px) {
+  .about-page {
+    width: clamp(0px, 68%, 1050px);
+    min-width: min(calc(100% - 84px), 850px);
+    padding-inline: 0;
+  }
+  .about-page .about-body {
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 2.4fr);
+    gap: clamp(32px, 4vw, 60px);
+  }
+}
+
+@media (max-width: 700px) {
+  .about-page .about-rule { margin: 75px 0; }
+  .about-orb { right: 8%; width: clamp(112px, 22vw, 145px); }
+  .about-page .about-body, .about-more { grid-template-columns: 1fr; gap: 35px; }
+  .about-copy { max-width: 100%; }
+  .about-portrait { width: 100%; aspect-ratio: .95; }
+  .about-more { margin-top: 75px; padding-top: 32px; }
+  .about-more h2 { font-size: 38px; }
+  footer .footer-signature { width: 78vw; right: -8%; top: 70px; }
+  .footer-top { min-height: 100px; }
+  .footer-contact-links { gap: 10px; padding-top: 65px; }
+  .contact-pill { min-height: 54px; padding: 0 20px; font-size: 14px; }
+  .footer-bottom { margin-top: 70px; }
+  .contact-inner { padding-bottom: 80px; }
+  .contact-title { min-height: 160px; }
+  .contact-title .contact-signature { width: 80vw; top: -40px; right: -20%; }
+  .contact-body { grid-template-columns: 1fr; gap: 30px; }
+}
+@media (max-width: 450px) {
+  .about-page h1 { font-size: clamp(40px, 12vw, 55px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .about-orbit { animation: none; }
+  .about-portrait { clip-path: none; }
+  .about-body .about-portrait img { transform: scale(1.22); }
+  .contact-pill, .contact-pill[data-wave] .contact-ink, .contact-text-link::after, .contact-text-link span { transition: none; }
+  .filters .filter, .filters .filter[data-wave] .contact-ink { transition: none; }
+  .contact-pill:focus-visible { background: #455ce9; }
+}

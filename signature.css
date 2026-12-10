@@ -1,0 +1,207 @@
+.signature-filter-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* The circular opening reveals the actual hero photograph underneath. */
+.location {
+  --badge-height: 104px;
+  --badge-half: 52px;
+  --badge-hole: 35px;
+  top: 27%;
+  width: 257px;
+  height: var(--badge-height);
+  min-width: 0;
+  padding: 0;
+  display: block;
+  border-radius: 0;
+  background: transparent;
+}
+
+.location::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #1c1d20;
+  border-radius: 0 var(--badge-half) var(--badge-half) 0;
+  -webkit-mask: radial-gradient(circle var(--badge-hole) at calc(100% - var(--badge-half)) 50%, transparent 99%, #000 100%);
+  mask: radial-gradient(circle var(--badge-hole) at calc(100% - var(--badge-half)) 50%, transparent 99%, #000 100%);
+}
+
+.location-label {
+  position: absolute;
+  left: 3.2vw;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.16;
+}
+.location .location-label span {
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
+}
+html[lang="zh"] .location-label .location-preposition { display: none; }
+
+.location-mark {
+  position: absolute;
+  top: calc(50% - var(--badge-hole));
+  right: calc(var(--badge-half) - var(--badge-hole));
+  width: calc(var(--badge-hole) * 2);
+  height: calc(var(--badge-hole) * 2);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.location-mark img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 82%;
+  max-width: none;
+  height: auto;
+
+  transform: translate(-50%, -50%) scale(1);
+  transition: transform .55s cubic-bezier(.2, .7, .2, 1);
+}
+
+.location-mark:hover img,
+.location-mark:focus-visible img {
+  transform: translate(-50%, -50%) rotate(-8deg) scale(1.07);
+}
+
+.location-mark:focus-visible,
+.signature-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.signature-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.signature-dialog[open] {
+  display: grid;
+  place-items: center;
+}
+
+.signature-dialog::backdrop {
+  background: rgba(241, 237, 229, .78);
+  backdrop-filter: blur(20px);
+  animation: signature-backdrop-in .45s ease both;
+}
+body.signature-is-open { overflow: hidden; }
+
+.signature-close {
+  position: absolute;
+  top: 30px;
+  right: 40px;
+  z-index: 1;
+  border: 0;
+  padding: 8px;
+  color: #1c1d20;
+  background: transparent;
+  font: 300 42px/1 Arial, sans-serif;
+  cursor: pointer;
+}
+
+.signature-frame {
+  width: min(64vw, 760px);
+  animation: signature-in .6s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.signature-art {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transform: translate3d(var(--signature-x, 0px), var(--signature-y, 0px), 0);
+}
+
+.signature-art:active { cursor: grabbing; }
+.signature-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  filter: url(#signature-ink-clean);
+}
+
+@keyframes signature-in {
+  from { opacity: 0; transform: scale(.92) translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes signature-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Keep the first complete name on screen when the curtain opens. */
+.hero { height: 100svh; }
+.marquee-shell { bottom: calc(6% - 8px); }
+.marquee { left: 3.2vw; line-height: 1.04; }
+body:not(.intro-opening):not(.intro-complete) .marquee { animation-play-state: paused; }
+body.intro-opening .location,
+body.intro-opening .role,
+body.intro-opening .marquee-shell {
+  animation: hero-content-in 1.2s cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes hero-content-in {
+  from { opacity: 0; translate: 0 9vh; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* Keep the signature below the brand in the portrait's upper-left negative space. */
+@media (max-width: 900px) {
+  .location {
+    top: 80px;
+    left: calc(3.2vw + 10px);
+    width: 104px;
+    height: 48px;
+  }
+  .location::before, .location-label { display: none; }
+  .location-mark {
+    inset: 0;
+    width: 104px;
+    height: 48px;
+    border-radius: 4px;
+    color: #171719;
+  }
+  .location-mark img { width: 92px; filter: brightness(0) invert(1); }
+}
+@media (max-width: 700px) {
+  .location {
+    top: clamp(54px, calc(12vw + 15px), 62px);
+    left: clamp(16px, calc(20vw - 48px), 30px);
+  }
+  .location-mark img { width: clamp(60px, calc(25vw - 21px), 76px); }
+  .signature-close { top: 20px; right: 20px; }
+  .signature-frame { width: 86vw; }
+  .marquee-shell { bottom: calc(8% - 8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .location-mark img { transition: none; }
+  .signature-frame, .signature-dialog::backdrop,
+  body.intro-opening .location, body.intro-opening .role,
+  body.intro-opening .marquee-shell { animation: none; }
+}
