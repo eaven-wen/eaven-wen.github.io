@@ -85,8 +85,12 @@ window.createCompactStrip = function(stage, frames, images) {
         const iw=img.naturalWidth,ih=img.naturalHeight,s=Math.max(w/(iw*cw),h/(ih*ch));
         ctx.drawImage(img,l*iw+(iw*cw-w/s)*fx,t*ih+(ih*ch-h/s)*fy,w/s,h/s,0,0,w,h);
       }else if(f.glyph){
-        ctx.font='italic '+letter+'px Georgia';ctx.textAlign='center';ctx.fillStyle=f.ink;
-        const m=ctx.measureText(f.glyph);ctx.fillText(f.glyph,w/2,h/2+(m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2);
+        ctx.font='italic '+letter+'px Georgia';ctx.textAlign='left';ctx.fillStyle=f.ink;
+        // Match .fn-art's intrinsic grid width, tracking and optical offset.
+        // Centring by the crop's width instead would shift the glyph at drag start.
+        const m=ctx.measureText(f.glyph);
+        const left=Math.max(0,(w-(m.width-.09*letter))/2)-.04*letter;
+        ctx.fillText(f.glyph,left,h/2+(m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2);
       }
       gl.texSubImage2D(gl.TEXTURE_2D,0,(i%cols)*tw,Math.floor(i/cols)*th,gl.RGBA,gl.UNSIGNED_BYTE,tile);
       keys[i]=k;

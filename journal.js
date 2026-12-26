@@ -1,3 +1,27 @@
+// One signed signal for both orientations. At 60 Hz the compact filter
+// matches the desktop response. Keep the time constant on high refresh panels.
+window.galleryTouchFlow = function () {
+  let tilt=0;
+  return {
+    lag(previous,remaining,dt){
+      const next=previous+(remaining-previous)*(1-Math.pow(.92,dt/(1000/60)));
+      return Math.abs(remaining)<.01 && Math.abs(next)<.08 ? 0 : next;
+    },
+    // More responsive while the thumb holds a photo. Continue from its
+    // current position on release, including reversals and edge pullback.
+    blend(dt, dragging, base){
+      return dragging ? -Math.expm1(-dt/46) : base;
+    },
+    photo(dt, travel, enabled){
+      if(!enabled)return tilt=0;
+      const goal=.078*Math.tanh(travel*340/Math.max(dt,1));
+      tilt+=(goal-tilt)*(-Math.expm1(-dt/95));
+      if(Math.abs(tilt)<.0001 && Math.abs(goal)<.0001)tilt=0;
+      return tilt;
+    }
+  };
+};
+;
 (() => {
   const root = document.querySelector('#fieldnotes');
   if (!root) return;
@@ -5,18 +29,16 @@
   // Each entry occupies one frame. Append new photographs after the Photography divider.
   // crop = [left, top, width, height] in the source image, focus = framing inside that crop.
   const lake = 'assets/lake-boat-original.jpg';
-  const emptyMounts = ['#c4c1ba', '#b3b5b4', '#d2d0c9', '#bcb9b3', '#c8cbc8', '#adafae', '#d5d2cc', '#c1c3c0', '#bab8b4'];
+  const emptyMounts = ['#cbc9c4','#b6bab9','#c4c1ba','#b3b5b4','#d2d0c9','#bcb9b3','#c8cbc8','#adafae','#d5d2cc','#c1c3c0','#bab8b4'];
   const frames = [
     { name: ['Eaven', '文与同'], src: 'assets/portrait.jpg', focus: [.54,.40], ground: '#f4e7bb', text: '#4c3020', title: {"x":0.48,"y":0.94,"size":17,"tracking":0.022,"protect":[0.31,0.16,0.36,0.48]} },
     { name: ['Cycling','骑行'], glyph: 'C', plate: '#b7472f', ink: '#ffd6a0', ground: '#f3c1a6', text: '#702c22', title: {"x":0.47,"y":0.06,"size":16,"tracking":0.028,"protect":[0.28,0.22,0.44,0.59]} },
     { name: ['My cat','猫'], src: 'assets/about-portrait-original.png', crop:[.30,.46,.42,.54], focus:[.53,.68], ground:'#e7dfd5', text:'#45372f', title: {"x":0.42,"y":0.065,"size":17,"tracking":0.035,"protect":[0.2,0.32,0.63,0.62]} },
     { name: ['Hiking','徒步'], glyph:'H', plate:'#879579', ink:'#26392f', ground:'#d5dfc7', text:'#274437', title: {"x":0.54,"y":0.915,"size":16,"tracking":0.035,"protect":[0.32,0.27,0.36,0.5]} },
     { name: ['Photography','摄影'], src:lake, focus:[.38,.51], ground:'#ccdfda', text:'#1c4c4d', title: {"x":0.54,"y":0.06,"size":15.5,"tracking":0.022,"protect":[0.24,0.275,0.3,0.66]} },
-    { name: ['Frame 01','画幅 01'], src:lake, crop:[.015,.22,.27,.43], focus:[.54,.6], ground:'#d6ddc9', text:'#314734', title: {"x":0.46,"y":0.06,"size":14,"tracking":0.035,"protect":[0.15,0.2,0.7,0.6]}, sample:true },
-    { name: ['Frame 02','画幅 02'], src:lake, crop:[.58,.21,.42,.51], focus:[.57,.5], ground:'#d0dee3', text:'#284655', title: {"x":0.54,"y":0.94,"size":14,"tracking":0.035,"protect":[0.22,0.15,0.65,0.64]}, sample:true },
-    ...emptyMounts.map((plate, i) => ({ slot:i+1, plate, ground:plate, text:'#303331' }))
+    ...emptyMounts.map((plate,i)=>({slot:i+1,plate,ground:plate,text:"#303331"}))
   ];
-  const stage = root.querySelector('.fn-stage'), track = root.querySelector('.fn-track');
+    const stage = root.querySelector('.fn-stage'), track = root.querySelector('.fn-track');
   const marks = root.querySelector('.fn-marks'), titles = root.querySelector('.fn-titles');
   const footer = root.querySelector('.fn-foot'), counter = root.querySelector('.fn-current-track');
   const slot=root.parentElement, viewer=document.querySelector('.fn-viewer');
@@ -40,8 +62,12 @@
     const t=clamp((value-from)/(to-from),0,1);
     return t*t*(3-2*t);
   }
-  let displayedTheme=null, meshPaper=white;
+  let displayedTheme=null, meshPaper=white, lastThemeZoom=-1;
   function applyTheme(camera,dt){
+    counter.style.transform='translate3d(0,'+(-camera*100/frames.length)+'%,0)';
+    // The paper and ink are constant throughout a compact swipe.
+    if(zoom===0 && lastThemeZoom===0 && !open)return;
+    lastThemeZoom=zoom;
     const i=Math.floor(camera), next=Math.min(i+1,max);
     const across=ease(0,1,camera-i), amount=ease(0,1,zoom);
     // A direct selection can pass several anchors. Keep their palette changes
@@ -65,7 +91,6 @@
       root.style.setProperty(property,'rgb('+channels.join(',')+')');
       if(key==='ground')meshPaper=channels;
     }
-    counter.style.transform='translate3d(0,'+(-camera*100/frames.length)+'%,0)';
   }
   const query = new URLSearchParams(location.search);
   // Each pair describes the centre and edge of the resting strip. Raw color
@@ -104,20 +129,39 @@
   const reflowTime=-frameMs/Math.log(.93);
   const stripFollowMs=-(1000/60)/Math.log(.92);
   let swipeLag=0;
+  const flow=window.galleryTouchFlow();
+  const portrait=matchMedia('(orientation:portrait)');
+  const touchLayout=()=>portrait.matches||width<=1024||matchMedia('(pointer:coarse)').matches;
+  let photoTurn=0;
   const referenceMotion=study||query.get('motion')==='reference';
   // Word centres and type sizes are fractions of the photograph.
-  if(study){
-    frames[4].name=['On the Road','在路上'];
-    frames[4].spread=[
-      {en:'ON', zh:'ON', x:.16, y:.16, size:.213, ink:'#fff3d4', row:0},
-      {en:'THE',zh:'THE',x:.425,y:.205,size:.112, ink:'#fff3d4', row:0},
-      {en:'ROAD',zh:'ROAD',x:.765,y:.77,size:.226, ink:'#fff3d4',row:1}
-    ];
-    frames[5].spread=[
-      {en:'FRAME',zh:'画幅',x:.28,y:.76,size:.201,ink:'#fff3d4',row:1},
-      {en:'01',zh:'01',x:.85,y:.18,size:.233,ink:'#fff3d4',row:0}
-    ];
+  function layoutTitles(){
+    if(!study)return;
+    for(const frame of frames){delete frame.spread; delete frame.titleInk;}
+    if(!portrait.matches){
+      frames[4].spread=[
+        {en:'ON', zh:'ON', x:.16, y:.16, size:.213, ink:'#fff3d4', row:0},
+        {en:'THE',zh:'THE',x:.425,y:.205,size:.112, ink:'#fff3d4', row:0},
+        {en:'ROAD',zh:'ROAD',x:.765,y:.77,size:.226, ink:'#fff3d4',row:1}
+      ];
+      frames[5].spread=[
+        {en:'FRAME',zh:'画幅',x:.28,y:.76,size:.201,ink:'#fff3d4',row:1},
+        {en:'01',zh:'01',x:.85,y:.18,size:.233,ink:'#fff3d4',row:0}
+      ];
+      return;
+    }
+    // Left, vertical anchor, and word width in picture coordinates.
+    function run(en,zh,x,y,span,row=0) { return {en,zh,x,y,span,row}; }
+    frames[0].spread=[run('EAVEN','文与同',-.011,1.018,1.022)];
+    frames[1].spread=[run('CYCLING','骑行',-.008,.003,1.016)];
+    frames[2].spread=[run('MY','我家',-.008,.002,.423),run('CAT','猫',.345,1.012,.657,1)];
+    frames[3].spread=[run('HIKING','徒步',-.008,1.018,1.016)];
+    frames[4].titleInk='#fff3d4';
+    frames[4].spread=[run('ON','在',-.006,.006,.382),run('THE','',.407,-.035,.265),run('ROAD','路上',.075,1.018,.935,1)];
+
   }
+  if(study)frames[4].name=['On the Road','在路上'];
+  layoutTitles();
   let titleDestination=-1, titleDirection=1;
   let curtainHome=null;
   const geometry=frames.map(()=>null);let referenceIndex=0;
@@ -157,6 +201,7 @@
     }
   }
 
+  let pendingPoint=null;
   let pointer = null, draggedPointer = false, browsing = false;
   if(query.get('section')==='journal' && location.hash==='#about' && /^\d+$/.test(query.get('frame')||''))
     pos=target=limit(Number(query.get('frame'))-1);
@@ -181,7 +226,8 @@
     viewer.style.setProperty('--slot-right',(viewer.clientWidth-box.right)+'px');
     viewer.style.setProperty('--slot-bottom',(viewer.clientHeight-box.bottom)+'px');
     viewer.style.setProperty('--slot-left',box.left+'px');
-    if(study)root.style.setProperty('--aperture-y',(box.top+box.height/2-viewer.clientHeight/2)+'px');
+    viewer.style.setProperty('--rest-head',(box.top+box.height*(horizontal()?.04:.12))+'px');
+    if(study)root.style.setProperty('--aperture-y',(box.top+box.height*(small()?.52:.5)-viewer.clientHeight/2)+'px');
   }
   function leaveViewer(restoreFocus){
     if(!viewer.open)return;
@@ -272,9 +318,9 @@
       frames.forEach((frame,i)=>{
         if (!frame.name) return;
         const layer=make('div','fn-title-slide',titles);
+        layer.style.color=frame.titleInk || frame.text;
         const line=make('div','fn-title-line',layer);
         const {x,y,size,tracking,protect,font}=frame.title;
-        layer.style.color=frame.text;
         if (font) layer.style.setProperty('--title-font',font);
         const label=frameName(i).toUpperCase();
         const letters=[...label];
@@ -295,11 +341,27 @@
         if(frame.spread){
           line.classList.add('fn-spread');
           for(const run of frame.spread){
-            if(line.childNodes.length)line.append(' ');
+            if(run.size){
+              if(line.childNodes.length)line.append(' ');
+              const word=make('span','fn-spread-word',line);
+              word.style.left=run.x*100+'%';word.style.top=run.y*100+'%';
+              word.style.fontSize=run.size*100+'cqw';word.style.color=run.ink;
+              addWord(local(run.en,run.zh),word,run.row);
+              continue;
+            }
+            const wordText=local(run.en,run.zh);
+            if(!wordText)continue;
             const word=make('span','fn-spread-word',line);
-            word.style.left=run.x*100+'%';word.style.top=run.y*100+'%';
-            word.style.fontSize=run.size*100+'cqw';word.style.color=run.ink;
-            addWord(local(run.en,run.zh),word,run.row);
+            word.style.left=(run.x*100)+'%';
+            word.style.top=(run.y*100)+'%';
+            word.style.fontSize='100px';
+            addWord(wordText,word,run.row);
+            const natural=word.getBoundingClientRect().width;
+            const font=10000*run.span/Math.max(1,natural);
+            word.style.fontSize='min('+font+'cqw, var(--cap, 30svh))';
+            if(run.row===1){word.style.right=((1-run.x-run.span)*100)+'%';word.style.left='auto'}
+            if(run.span>=1)word.classList.add('single-word');
+            if(run.en==='THE')word.classList.add('small-word');
           }
         }else addWord(label,line,0);
         titleLayers[i]={layer,line,glyphs,order,spread:frame.spread,x,y,protect,width:0,height:0};
@@ -393,7 +455,10 @@
         // Match the last visible velocity at a reversal, then join the measured easing.
         letter.x=clamp(letter.to+(letter.from-letter.to)*tail+letter.correction*elapsed*blend**3,-1,1);
         letter.v=(now>letter.start&&t<1&&title.paintedAt<now)?(letter.x-lastX)/(now-title.paintedAt):0;
-        if(lastX!==letter.x||changed)title.glyphs[n].style.transform='translate3d('+(letter.x*101)+'%,0,0)';
+        if(lastX!==letter.x||changed){
+          const offset='translate3d('+(letter.x*101)+'%,0,0)';
+          title.glyphs[n].style.transform=offset;
+        }
         visible||=Math.abs(letter.x)<.995;active||=t<1;
       });
       title.paintedAt=now;
@@ -403,9 +468,11 @@
       if(!visible||arrival===0)continue;
       title.layer.style.opacity=arrival;
       if(title.spread){
+        const panel=geometry[i];
+        const dx=centre(i)*(portrait.matches?1:1-arrival);
         title.line.style.width=full+'px';
-        title.line.style.height=photoHeight+'px';
-        title.layer.style.transform='translate3d('+centre(i)*(1-arrival)+'px,0,0)';
+        title.line.style.height=(portrait.matches?panel.h:photoHeight)+'px';
+        title.layer.style.transform='translate3d('+dx+'px,0,0)';
         continue;
       }
       const sideRoom=Math.max(0,(width-title.width)/2-12);
@@ -423,7 +490,20 @@
     if(moving)schedule();
   }
   function schedule(){ if(visible&&!raf) raf=requestAnimationFrame(draw); }
+  const small = ()=> portrait.matches&&width<=1024;
+  const horizontal = ()=>innerHeight < 540 && width>innerHeight;
+  function mobileH(){
+    if(horizontal())return Math.min(innerHeight*.435,height*.67);
+    return Math.min(height*.66,innerHeight*.255,width*.482);
+  }
   function sizes(){
+    if(small()){
+      const slice=Math.min(width*.151, mobileH()*(horizontal()?.427:.318));
+      const gap=Math.max(7,Math.min(16,slice*.176));
+      const full=Math.min(width*(width>640?.78:.9),innerHeight*1.22);
+      const compact=slice+gap;
+      return {slice,gap,full,compact,pitch:compact*(1-zoom)+(full+width*.094)*zoom};
+    }
     const scale=referenceScale();
     const slice=spatial?75*scale:clamp(width*(width<640?.047:(study?70:75)/1440),39,90);
     const gap=spatial?15*scale:clamp(width*(width<640?.0094:(study?12:15)/1440),7,20);
@@ -432,17 +512,19 @@
     const full=Math.min(study?790.5*scale:width*(width<640?.76:790.5/1440),height*.93*(790.5/451.5));
     return {slice,gap,full,compact:slice+gap,pitch:(slice+gap)*(1-zoom)+(full+width*.094)*zoom};
   }
-  function compactHeight(){return spatial?Math.min(277.5*referenceScale(),height*.8):Math.max(140,Math.min(width*(study?250:277.5)/1440,height*.73));}
+  function compactHeight(){if(small())return mobileH();return spatial?Math.min(277.5*referenceScale(),height*.8):Math.max(140,Math.min(width*(study?250:277.5)/1440,height*.73));}
   let depth=0, surfaceMotion=0;
   let travelDirection=0, aperturePulse=0;
   function updateDepth(dt,speed,initialDistance,compact,follow){
     if(spatial){
       // The distance still to travel has a sign. A reversal unwinds the old
       // tilt through zero before the opposite edges come forward.
-      const remaining=open||reduced.matches?0:(target-pos)*compact;
-      swipeLag+=(remaining-swipeLag)*.08;
+      const remaining=open||reduced.matches||(small()&&zoom>0)?0:(target-pos)*compact;
+      if(gesture?.touch||touchCoasting||touchLayout())swipeLag=flow.lag(swipeLag,remaining,dt);
+      else swipeLag+=(remaining-swipeLag)*.08;
       if(Math.abs(remaining)<.01&&Math.abs(swipeLag)<.08)swipeLag=0;
-      depth=Math.min(1,Math.abs(swipeLag)/500);
+      // Reuse the desktop projection. Cap relief relative to the eye, independent of aspect ratio.
+      depth=small()?.077*Math.tanh(Math.abs(swipeLag)/(compact*.39)):Math.min(1,Math.abs(swipeLag)/500);
       return;
     }
     if(study&&!reduced.matches){
@@ -464,9 +546,14 @@
   }
   function draw(now){
     raf=0;
+    if(pendingPoint){
+      const bounds=stage.getBoundingClientRect();
+      pointer={x:pendingPoint.x-bounds.left-width/2,y:pendingPoint.y-bounds.top-height/2};
+      pendingPoint=null;
+    }
     const dt=last?(study?Math.max(1,now-last):clamp(now-last,1,64)):frameMs;last=now;
     const old=pos, end=pinch?.progress??Number(open);
-    const follow=gesture?.drag&&gesture.touch?46:touchCoasting?106:spatial&&!open?stripFollowMs:compactMotion.follow;
+    const follow=gesture?.drag&&(gesture.touch||small())?46:touchCoasting?106:spatial&&!open?stripFollowMs:compactMotion.follow;
     if(reduced.matches){pos=target;positionVelocity=0;}
     else if(study){
       // The strip coasts to the last input, including fractional stops.
@@ -519,36 +606,42 @@
       return x;
     };
     const w=baseWidth;
-    const thinH=Math.min(width*(width<640?.175:277.5/1440),height*.73), h=aperture?Math.min(Math.max(140,width*277.5/1440),innerHeight*.5):Math.max(140,thinH)*(1-zoom)+full*(451.5/790.5)*zoom;
+    const thinH=Math.min(width*(width<640?.175:277.5/1440),height*.73), h=small()?compactHeight()*(1-zoom)+Math.min(full,innerHeight*.68)*zoom:aperture?Math.min(Math.max(140,width*277.5/1440),innerHeight*.5):Math.max(140,thinH)*(1-zoom)+full*(451.5/790.5)*zoom;
     
     // One measured expansion clock drives all visible geometry. Fixed selected
     // identity avoids width redistribution while the camera approaches it.
     let geometryMoving=false;
+    const activePhoto=geometry[referenceIndex];
+    const prevX=activePhoto?.x;
+    const draggingPhoto=gesture?.expandedIndex!==undefined;
     if(referenceMotion){
       const expansion=pinch?zoom:Number(open);
       const expandedWidth=i=>i===referenceIndex?full:Math.abs(i-referenceIndex)===1?full*.5:slice;
       const desiredWidth=i=>slice+(expandedWidth(i)-slice)*expansion;
+      // Leave a little room for the thumb to see what follows at either end.
+      const mobileX=i=>(i-camera)*compact+Math.min(compact*.51,width*.092)*(camera*2/max-1);
       const narrowHeight=compactHeight();
-      const desiredHeight=narrowHeight+(full*(451.5/790.5)-narrowHeight)*expansion;
+      const openH=small()?Math.min(innerHeight*.66,full*(width<640?1.12:.64)):full*(451.5/790.5); const desiredHeight=narrowHeight+(openH-narrowHeight)*expansion;
       const desiredX=i=>{
-        const narrowX=(i-camera)*compact;
+        const narrowX=small()?mobileX(i):(i-camera)*compact;
         if(!expansion)return narrowX;
         let x=0;
         const step=k=>{
           const distance=Math.min(Math.abs(k-referenceIndex),Math.abs(k+1-referenceIndex));
           // Beyond the two broad side panels, each gap gains another 1.9vw.
           const gapRatio=spatial ? .095*(distance===0?1:.9+.2*distance) : distance===0?.095:.066;
-          return (expandedWidth(k)+expandedWidth(k+1))*.5+width*gapRatio;
+          const gutter=small()&&width>640&&distance===0?Math.max(width*gapRatio,(width-full)/2+1):width*gapRatio;
+          return (expandedWidth(k)+expandedWidth(k+1))*.5+gutter;
         };
         if(i>referenceIndex)for(let k=referenceIndex;k<i;k++)x+=step(k);
         else for(let k=i;k<referenceIndex;k++)x-=step(k);
         return narrowX+(x-narrowX)*expansion+(gesture?.expandedOffset??0);
       };
-      const blend=reduced.matches||pinch?1:-Math.expm1(-dt/(spatial?reflowTime:study?230:200));
+      const blend=reduced.matches||pinch?1:flow.blend(dt,draggingPhoto,-Math.expm1(-dt/(spatial?reflowTime:study?230:200)));
       for(let i=0;i<frames.length;i++){
         const goal={x:desiredX(i),w:desiredWidth(i),h:desiredHeight};
         // Consume camera displacement once; only the remaining reflow needs smoothing.
-        if(study&&!open&&geometry[i])geometry[i].x-=(pos-old)*compact;
+        if(small()&&!open&&zoom===0&&!pinch)geometry[i]=goal;else if(study&&!open&&geometry[i])geometry[i].x-=(pos-old)*compact;
         if(!geometry[i])geometry[i]={x:(i-camera)*compact,w:slice,h:compactHeight()};
         for(const key of ['x','w','h']){
           geometry[i][key]+=(goal[key]-geometry[i][key])*blend;
@@ -558,6 +651,11 @@
     }
     const cardWidth=i=>referenceMotion?geometry[i].w:baseCardWidth(i);
     const centre=i=>referenceMotion?geometry[i].x:baseCentre(i);
+    // Read displacement of the same panel before and after reflow. A new
+    // selection must not count the gap between two panels as a fling.
+    const travel=((prevX??0)-(geometry[referenceIndex]?.x??0))/Math.max(1,full);
+    photoTurn=flow.photo(dt,travel,spatial && open && zoom>.98 && !pinch &&
+      !reduced.matches && prevX!==undefined && (touchLayout()||gesture?.touch));
     const speed=(pos-old)*compact/dt;
     updateDepth(dt,speed,target-old,compact,follow);
     // Keep the velocity signal continuous as the pointer reverses or settles.
@@ -565,7 +663,7 @@
     const motionRate=Math.abs(motionTarget)>Math.abs(surfaceMotion)?85:210;
     surfaceMotion+=(motionTarget-surfaceMotion)*(reduced.matches?1:1-Math.exp(-dt/motionRate));
     if(Math.abs(surfaceMotion-motionTarget)<.001)surfaceMotion=motionTarget;
-    const radius=spatial?width*.3125:clamp(width*((study?400:439.375)/1440),115,600);
+    const radius=spatial?(small()?Math.max(width*.3125,compact*2.1):width*.3125):clamp(width*((study?400:439.375)/1440),115,600);
     const focal=cameraDistance();
     // One shared depth field covers the whole strip. Each card is projected
     // from its stable anchor and the field slope at that position.
@@ -583,8 +681,8 @@
     }else{travelDirection=0;aperturePulse=0;}
     const waveHeight=focal*Math.min(.19,projectedDepth*.65)*(1-zoom);
     const crestOffset=travelDirection*radius*.18;
-    const stripCrest=Math.min(radius,focal*.8)*depth*(1-zoom);
-    const turn=spatial?.68*clamp(swipeLag/500,-1,1)*(1-zoom):0;
+    const stripCrest=(small()?focal:Math.min(radius,focal*.8))*depth*(1-zoom);
+    const turn=photoTurn+(spatial?(small()?.18*Math.tanh(swipeLag/(compact*.43)):.68*clamp(swipeLag/500,-1,1))*(1-zoom):0);
     const faceWidth=Math.cos(turn),edgeLift=Math.sin(turn);
     const openingCentre=study?centre(referenceIndex):0;
     function profile(x){
@@ -626,11 +724,13 @@
       else if(right===0)visualIndex=0;
       else {const left=geometry[right-1].x;visualIndex=right-1+clamp(-left/(geometry[right].x-left),0,1);}
     }
-    caption(Math.round(visualIndex));
+    if(small()&&!open)visualIndex=camera;caption(Math.round(visualIndex));
     applyTheme(visualIndex,dt);
     const curved=spatial && !reduced.matches && depth*(1-zoom)>.0002;
-    const compactCurve=curved && zoom===0 && !open && !pinch && !geometryMoving;
-    const compactDepthLimit=Math.min(.9,(Math.min(radius,focal*.8)+slice/2)/focal);
+    // Stay on the same renderer through a direction reversal, even at zero tilt.
+    const inFlight=curved || (spatial && !reduced.matches && (pos!==target || depth>0 || gesture?.drag));
+    const compactCurve=inFlight && zoom===0 && !open && !pinch && !geometryMoving;
+    const compactDepthLimit=small()?.12:Math.min(.9,(Math.min(radius,focal*.8)+slice/2)/focal);
     const paintStrip=compactCurve && strip?.begin(width,height,compactHeight(),depth,compactDepthLimit);
     if(!paintStrip)strip?.hide();
     const paintMesh=mesh?.begin(width,height,curved&&!paintStrip,meshPaper,depth*(1-zoom)*2.5);
@@ -640,7 +740,7 @@
     footer.style.opacity=ease(.35,.92,zoom);
     let fading=false;
     let hovered=-1;
-    if(pointer)buttons.forEach((b,i)=>{
+    if(pointer && !gesture?.drag && !open)buttons.forEach((b,i)=>{
       const x=centre(i), half=cardWidth(i)/2, p=pose(x,2*half);
       const halfH=(referenceMotion?geometry[i].h:h)/2;
       const [left,hLeft]=project(x,p,-half,halfH),[right,hRight]=project(x,p,half,halfH);
@@ -702,7 +802,7 @@
       if(study){
         // Size the decoded photo for the largest aperture once per viewport.
         // Reveal the same texture through each moving frame without re-rasterizing it at every width.
-        const rasterScale=Math.max(full/(img.naturalWidth*cw),full*451.5/790.5/(img.naturalHeight*ch));
+        const rasterScale=Math.max(small()?mobileH()/(img.naturalHeight*ch):0,full/(img.naturalWidth*cw),full*451.5/790.5/(img.naturalHeight*ch));
         if(img.rasterScale!==rasterScale){
           img.rasterScale=rasterScale;
           img.style.width=img.naturalWidth*rasterScale+'px';
@@ -733,7 +833,7 @@
         expansion:zoom,apertureIndex,apertureWeights:aperture?[...apertureWeights]:null,positionVelocity,globalDepth:depth,turn,localDeformation:surfaceMotion,samples});
     }
     if(!open && !pinch && !curtainHome && (!browsing||study&&!gesture) && zoom===0 && viewer.open)leaveViewer(true);
-    if(geometryMoving||pos!==target||positionVelocity!==0||zoom!==end||fading||depth!==0||surfaceMotion!==0||aperturePulse!==0||travelDirection!==0||(aperture&&apertureWeights.some((v,i)=>v!==(open&&i===apertureIndex?1:0))))schedule();else last=0;
+    if(photoTurn!==0||geometryMoving||pos!==target||positionVelocity!==0||zoom!==end||fading||depth!==0||surfaceMotion!==0||aperturePulse!==0||travelDirection!==0||(aperture&&apertureWeights.some((v,i)=>v!==(open&&i===apertureIndex?1:0))))schedule();else last=0;
   }
   function measure(){
     const previousWidth=width,previousHeight=height;
@@ -753,22 +853,22 @@
       function refill(){
         const running=pending.length>0;
         pending=[...frames.keys()].sort((a,b)=>Math.abs(a-pos)-Math.abs(b-pos));
-        if(!running)idle(prepare);
+        if(!running)idle(prepare,{timeout:120});
       }
       function prepare(){
         if(reduced.matches){pending=[];return;}
         if(gesture||pinch||depth>.001){setTimeout(()=>idle(prepare),120);return;}
         const index=pending.shift(), img=images[index];
         function warm(){
-          const letter=Math.max(140,Math.min(width*(width<640?.175:277.5/1440),height*.73))*1.06;
+          const letter=small()?compactHeight()*1.06:Math.max(140,Math.min(width*(width<640?.175:277.5/1440),height*.73))*1.06;
           if(strip===undefined)strip=query.has('tones')?null:window.createCompactStrip?.(stage,frames,images)||null;
           if(width && height)strip?.prepare(index,sizes().slice,compactHeight(),letter);
-          if(mesh===undefined)mesh=window.createJournalMesh?.(stage,schedule)||null;
+          if(!small()&&mesh===undefined)mesh=window.createJournalMesh?.(stage,schedule)||null;
           mesh?.prepare(img||plateFor(frames[index]));
         }
         if(!img||(img.complete&&img.naturalWidth))warm();
         else img.addEventListener('load',()=>idle(warm),{once:true});
-        if(pending.length)idle(prepare);
+        if(pending.length)idle(prepare,{timeout:180});
       }
       warmCompact=refill;refill();
     },{rootMargin:'100% 0px'});
@@ -785,6 +885,26 @@
   function toggle(){if(open)fold();else expand(Math.round(target));}
 
   window.addEventListener('resize',sizeViewer);
+  portrait.addEventListener('change',()=>{
+    gesture=null;pinch=null;touchCoasting=false;
+    swipeLag=depth=positionVelocity=0;
+    pos=target=limit(Math.round(target));
+    geometry.fill(null);
+    layoutTitles();
+    delete titles.dataset.language;
+    selection=-1;
+    sizeViewer();measure();caption(pos);
+    if(viewer.open){
+      requestAnimationFrame(()=>{
+        if(!viewer.open)return;
+        const box=slot.getBoundingClientRect();
+        const y=box.top+scrollY+(box.height-innerHeight)/2;
+        if(window.siteScroll)window.siteScroll.scrollTo(y,{immediate:true,force:true});
+        else window.scrollTo({top:y,behavior:'instant'});
+        sizeViewer();
+      });
+    }
+  });
   closeButton.addEventListener('click',fold);
   viewer.addEventListener('cancel',e=>{e.preventDefault();fold();});
   root.addEventListener('keydown',e=>{
@@ -804,18 +924,18 @@
     draggedPointer=false;
     // Input takes control at the painted position without discarding velocity.
     if(!study)target=pos;
-    clearTimeout(wheelTimer);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,from:pos,origin:e.clientX-stage.getBoundingClientRect().left-width/2,px:e.clientX,time:e.timeStamp,speed:0,pull:0,drag:false,touch:study&&e.pointerType==='touch'};
+    clearTimeout(wheelTimer);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,from:pos,origin:e.clientX-stage.getBoundingClientRect().left-width/2,px:e.clientX,time:e.timeStamp,speed:0,pull:0,drag:false,touch:study&&(e.pointerType==='touch'||(!portrait.matches&&touchLayout()))};
   });
   function movePointer(e){
     if(e.pointerType==='mouse'||e.pointerType==='pen'){
-      const bounds=stage.getBoundingClientRect();
-      pointer={x:e.clientX-bounds.left-width/2,y:e.clientY-bounds.top-height/2};
+      // Coalesce high-frequency pointer samples before measuring the hit area.
+      pendingPoint={x:e.clientX,y:e.clientY};
       schedule();
     }
     const g=gesture;if(!g||e.pointerId!==g.id)return;
     const dx=e.clientX-g.x,dy=e.clientY-g.y;
     if(!g.drag){
-      if(g.touch&&open){
+      if((g.touch||small())&&open){
         if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){draggedPointer=true;gesture=null;return;}
         if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(dy))return;
         g.expandedIndex=referenceIndex;
@@ -831,7 +951,7 @@
       }
       if(Math.abs(dx)<Math.abs(dy)){gesture=null;return;}
       g.drag=true;draggedPointer=true;g.from=pos;g.pitch=sizes().compact;
-      if(g.touch){if(g.expandedIndex===undefined)target=pos;touchCoasting=false;}
+      if(g.touch||small()){if(g.expandedIndex===undefined)target=pos;touchCoasting=false;}
       else if(study&&!spatial)g.px=e.clientX;
       if(open&&g.expandedIndex===undefined){ browsing=true;open=false;g.from=pos; }
       stage.setPointerCapture(e.pointerId);stage.classList.add('dragging');
@@ -843,7 +963,7 @@
       schedule();
       return;
     }
-    const effectivePitch=g.touch?g.pitch:g.pitch+(sizes().pitch-g.pitch)*zoom;
+    const effectivePitch=g.touch||small()?g.pitch*(small()?1.30:1):g.pitch+(sizes().pitch-g.pitch)*zoom;
     target=limit(target+(g.px-e.clientX)*(study?1.2:1)/effectivePitch);
     const dt=Math.max(1,e.timeStamp-g.time);
     g.pull=clamp(g.pull*Math.exp(-dt/225)+(g.px-e.clientX)/75,-1,1);
@@ -856,15 +976,16 @@
     const g=gesture;if(!g||e.pointerId!==g.id)return;
     gesture=null;stage.classList.remove('dragging');
     if(g.drag){
+      schedule();
       if(g.expandedIndex!==undefined){
         const dx=e.clientX-g.x;
         const step=e.type==='pointerup'&&Math.abs(dx)>=clamp(width*.10,26,52)?-Math.sign(dx):0;
         pick(g.expandedIndex+step);
       }else{
         const coast=e.type==='pointerup' && !reduced.matches ? clamp(g.speed*175*Math.exp(-Math.max(0,e.timeStamp-g.time)/65),-3.5,3.5):0;
-        if(g.touch){
+        if(g.touch||small()){
           touchCoasting=true;
-          pick(target+clamp(coast*.45,-1.4,1.4));
+          pick(target+(small()?clamp(coast*.31,-.88,.88):clamp(coast*.45,-1.4,1.4)));
         }else if(study)schedule();else pick(Math.round(target+coast));
       }
       if(stage.hasPointerCapture(g.id))stage.releasePointerCapture(g.id);
@@ -880,7 +1001,7 @@
     window.addEventListener('blur',()=>{if(gesture)release({type:'pointercancel',pointerId:gesture.id});});
   }
   for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,release);
-  stage.addEventListener('pointerleave',e=>{pointer=null;schedule();if(gesture&&!gesture.drag)release(e);});
+  stage.addEventListener('pointerleave',e=>{pointer=pendingPoint=null;schedule();if(gesture&&!gesture.drag)release(e);});
   if(study){
     const stageTouches=e=>Array.from(e.touches).filter(touch=>stage.contains(touch.target));
     const span=touches=>Math.hypot(touches[1].clientX-touches[0].clientX,touches[1].clientY-touches[0].clientY);
@@ -890,7 +1011,7 @@
       e.preventDefault();
       if(pinch)return;
       if(gesture)release({type:'pointercancel',pointerId:gesture.id});
-      pointer=null;draggedPointer=true;touchCoasting=false;
+      pointer=pendingPoint=null;draggedPointer=true;touchCoasting=false;
       target=pos;
       if(!open)referenceIndex=apertureIndex=Math.round(pos);
       pinch={span:Math.max(1,span(touches)),start:zoom,progress:zoom,wasOpen:open};
@@ -970,7 +1091,7 @@
     clearTimeout(wheelTimer);if(!study)wheelTimer=setTimeout(()=>pick(Math.round(target)),145);
   },{passive:false});
   document.addEventListener('site-route-start',()=>{
-    clearTimeout(wheelTimer);pointer=null;pinch=null;touchCoasting=false;
+    clearTimeout(wheelTimer);pointer=pendingPoint=null;pinch=null;touchCoasting=false;
     if(viewer.open){
       if(study){
         // A modal is in the browser's top layer. Carry the route curtain above it until cover.
@@ -990,7 +1111,7 @@
       if(viewer.open)leaveViewer(false);
       geometry.fill(null);titleDestination=-1;
     }
-    displayedTheme=null;depth=0;swipeLag=0;surfaceMotion=0;travelDirection=0;aperturePulse=0;open=false;browsing=false;zoom=0;
+    displayedTheme=null;depth=0;swipeLag=0;photoTurn=flow.photo(0,0,false);surfaceMotion=0;travelDirection=0;aperturePulse=0;open=false;browsing=false;zoom=0;
     pos=target=limit(Math.round(target));positionVelocity=0;light.fill(0);schedule();
   });
   document.addEventListener('site-language-change',()=>{caption(limit(Math.round(pos)));schedule();});
