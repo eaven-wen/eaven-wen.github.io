@@ -308,6 +308,10 @@
     return element;
   }
 
+  function smallArtwork(src) {
+    return src?.replace(/^assets\/(partners-summit-2026|henghexin-forum-2026|zds-partners-cutout|ruc-law-school-cropped|beihang-logo-blue)\.png$/, 'assets/web/$1.webp');
+  }
+
   function linkToProject(project, className) {
     const link = document.createElement('a');
     link.className = className;
@@ -315,7 +319,7 @@
     link.dataset.route = 'work';
     link.dataset.entry = project.id;
     const preview = project.photo?.src || project.sources?.find(source => source.preview)?.preview;
-    if (preview) link.dataset.preview = preview;
+    if (preview) link.dataset.preview = smallArtwork(preview);
     const previewColors = {
       'partners-summit': '#d7e8f2', henghexin: '#f0d4b8', munich: '#d5e6d8',
       zds: '#e8eef4', ruc: '#e7cfcc', outreach: '#d7e8ed', ieso: '#d8e2eb'
@@ -350,7 +354,11 @@
     if (project.photo) {
       const artwork = document.createElement('img');
       artwork.className = 'project-artwork';
-      artwork.src = project.photo.src;
+      // Reserve the artwork's space before lazy loading sizes the equal-height rows.
+      const thumbnail = smallArtwork(project.photo.src);
+      artwork.width = thumbnail === project.photo.src ? project.photo.width : 1100;
+      artwork.height = Math.round(artwork.width * project.photo.height / project.photo.width);
+      artwork.src = thumbnail;
       artwork.alt = '';
       artwork.loading = 'lazy';
       artwork.decoding = 'async';
@@ -401,6 +409,11 @@
       const figure = document.createElement('figure');
       figure.className = 'case-photo';
       const image = document.createElement('img');
+      const small = smallArtwork(project.photo.src);
+      if (small !== project.photo.src) {
+        image.sizes = '(max-width:700px) 82vw, 740px';
+        image.srcset = small + ' 1100w, ' + project.photo.src + ' ' + project.photo.width + 'w';
+      }
       image.src = project.photo.src;
       image.alt = '';
       image.width = project.photo.width;
@@ -464,7 +477,6 @@
     all.className = 'case-all contact-pill';
     all.href = '#work';
     all.dataset.route = 'work';
-    all.addEventListener('click', () => document.querySelector('.filter[data-filter="all"]').click());
     const count = document.createElement('sup');
     count.textContent = projects.length;
     const ink = document.createElement('i');
@@ -493,10 +505,35 @@
     button.append(number);
   });
 
+  // Keep Chinese names and phrases intact without changing the copy or page titles.
+  const phrases = [
+    ['四川恒和信律师事务所', '法律实习'],
+    ['当代德国研究', '跨学科暑期学校'],
+    ['高校招生信息触达', '与学生择校决策分析'],
+    ['第十七届', '国际地球科学', '奥林匹克竞赛', '全球总决赛'],
+    ['德语强化', '与跨文化项目研究'],
+    ['国际商事交易法', '研习班'],
+    ['国际会议', '志愿服务'],
+    ['北京航空航天大学'],
+    ['中国国际人才交流大会', ' · ', '2026北航', '全球合作伙伴峰会'],
+    ['2026 年 11 月 10—16 日', ' · 上海、杭州']
+  ];
+  const zhBreaks = new Map(phrases.map(parts => [parts.join(''), parts]));
   document.addEventListener('site-language-change', event => {
     const key = event.detail.language === 'zh' ? 'copyZh' : 'copyEn';
     document.querySelectorAll('[data-copy-en]').forEach(element => {
-      element.textContent = element.dataset[key];
+      const text = element.dataset[key];
+      const parts = key === 'copyZh' && zhBreaks.get(text);
+      if (!parts) {
+        element.textContent = text;
+        return;
+      }
+      element.replaceChildren(...parts.map(part => {
+        const span = document.createElement('bdi');
+        span.className = 'zh-unit';
+        span.textContent = part;
+        return span;
+      }));
     });
   });
 

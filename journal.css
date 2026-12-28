@@ -172,3 +172,8 @@ html.gallery-route-overlap::view-transition-old(gallery-about-heading){animation
 }
 @media (orientation:landscape) and (max-height:469px){.fn-slot{height:100svh}body.about .menu-button{width:48px;height:48px;top:14px;right:18px}}
 @media (orientation:landscape) and (min-width:1841px){.fn-slot{width:100vw}}
+
+.fn-marks {touch-action:pan-y pinch-zoom;user-select:none}
+@media(prefers-reduced-motion:no-preference){
+  .fn-marks button::before{transform:scaleY(var(--tick,1));transition:transform 110ms ease-out,height 180ms ease-out,opacity 180ms ease-out}
+}

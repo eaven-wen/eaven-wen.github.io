@@ -1,0 +1,43 @@
+/* Hold the image still under the pointer. Only the small arrow responds. */
+.lake-link {
+  position:absolute; inset:0; color:white; font:inherit;
+  outline-offset:-6px; display:block;
+}
+.lake-link>span {
+  display:inline-flex; align-items:center; gap:.62em; position:absolute;
+  left:clamp(24px,4vw,72px); bottom:calc(clamp(32px,6.5vw,112px) + clamp(22px,3.2vw,49px));
+  font-size:clamp(16px,1.32vw,23px); line-height:1.2; letter-spacing:-.02em;
+  text-shadow:0 1px 4px rgb(0 0 0 / .65);
+}
+/* In a wide crop the lower left is sunlit water, the upper left is trees. */
+@media (min-aspect-ratio: 7/5) {
+  .lake-link>span { top:clamp(23px,3.25vw,64px); bottom:auto; }
+}
+.lake-link svg { filter:drop-shadow(0 1px 2px #0007); width:1.1em; height:1.1em; transition:transform .46s cubic-bezier(.19,.77,.22,1); }
+.lake-link:is(:hover,:focus-visible) svg { transform:translate(.19em,-.19em); }
+.lake-link:focus-visible { outline:2px solid white; }
+@media (prefers-reduced-motion:no-preference) {
+  html.lake-cross .image-surface, html.lake-cross .fn-viewer[open] .lake-focus { view-transition-name:lake-exposure; }
+  html.lake-cross .fn-viewer[open] .fn-titles { view-transition-name:lake-type; }
+  html.lake-cross::view-transition-group(lake-exposure) {
+    width:var(--lake-width); height:var(--lake-height); left:0; top:0; transform-origin:0 0;
+    background:var(--lake-url) 0 0 / 100% 100% no-repeat;
+    z-index:4; animation:lake-reframe .87s cubic-bezier(.65,0,.16,1) both;
+  }
+  html.lake-cross::view-transition-image-pair(lake-exposure),
+  html.lake-cross::view-transition-old(lake-exposure),
+  html.lake-cross::view-transition-new(lake-exposure) { animation:none;opacity:0; }
+  html.lake-cross::view-transition-group(lake-type) {z-index:5;animation:none;}
+  html.lake-cross::view-transition-new(lake-type) { animation:lake-fade-in .33s .42s both; }
+  html.lake-cross::view-transition-old(lake-type) { animation:lake-fade-out .2s ease-out both; }
+  html.lake-cross::view-transition-old(root) { animation:lake-fade-out .43s ease-in both; }
+  html.lake-cross::view-transition-new(root) { animation:lake-fade-in .65s ease-out both; }
+  html.lake-cross.lake-back::view-transition-group(lake-exposure) { animation-duration:.76s; }
+  @keyframes lake-reframe {
+    from { transform:var(--lake-from-matrix);clip-path:var(--lake-from-shape); }
+    to { transform:var(--lake-to-matrix);clip-path:var(--lake-to-shape); }
+  }
+  @keyframes lake-fade-in { from {opacity:0} to {opacity:1} }
+  @keyframes lake-fade-out { from {opacity:1} to {opacity:0} }
+}
+@media (prefers-reduced-motion:reduce) { .lake-link svg { transition:none; } }

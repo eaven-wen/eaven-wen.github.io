@@ -26,8 +26,8 @@
   inset: 0;
   background: #1c1d20;
   border-radius: 0 var(--badge-half) var(--badge-half) 0;
-  -webkit-mask: radial-gradient(circle var(--badge-hole) at calc(100% - var(--badge-half)) 50%, transparent 99%, #000 100%);
-  mask: radial-gradient(circle var(--badge-hole) at calc(100% - var(--badge-half)) 50%, transparent 99%, #000 100%);
+  -webkit-mask: radial-gradient(circle calc(var(--badge-hole) + var(--ink-lift, 0px)) at calc(100% - var(--badge-half)) 50%, transparent 99%, #000 100%);
+  mask: radial-gradient(circle calc(var(--badge-hole) + var(--ink-lift, 0px)) at calc(100% - var(--badge-half)) 50%, transparent 99%, #000 100%);
 }
 
 .location-label {
@@ -65,7 +65,7 @@ html[lang="zh"] .location-label .location-preposition { display: none; }
   cursor: pointer;
 }
 
-.location-mark img {
+.location-mark :is(img, svg) {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -186,22 +186,61 @@ body.intro-opening .marquee-shell {
     border-radius: 4px;
     color: #171719;
   }
-  .location-mark img { width: 92px; filter: brightness(0) invert(1); }
+  .location-mark :is(img, svg) { width: 92px; filter: brightness(0) invert(1); }
 }
 @media (max-width: 700px) {
   .location {
     top: clamp(54px, calc(12vw + 15px), 62px);
     left: clamp(16px, calc(20vw - 48px), 30px);
   }
-  .location-mark img { width: clamp(60px, calc(25vw - 21px), 76px); }
+  .location-mark :is(img, svg) { width: clamp(60px, calc(25vw - 21px), 76px); }
   .signature-close { top: 20px; right: 20px; }
   .signature-frame { width: 86vw; }
   .marquee-shell { bottom: calc(8% - 8px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .location-mark img { transition: none; }
+  .location-mark :is(img, svg) { transition: none; }
   .signature-frame, .signature-dialog::backdrop,
   body.intro-opening .location, body.intro-opening .role,
   body.intro-opening .marquee-shell { animation: none; }
+}
+
+.loader.autograph .loader-words { animation: greeting-out .16s linear both; }
+.welcome-ink {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(58vw, 105svh);
+  height: auto;
+  color: white;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .welcome-ink { width: min(75vw, 112svh); }
+}
+.loader.autograph.done ~ #page-home .location-mark img {
+  animation: ink-handoff .12s .835s linear both;
+}
+@keyframes ink-handoff { from { opacity: 0; } to { opacity: 1; } }
+
+/* Only the desktop mark has a physical aperture. Keep its hit area fixed. */
+@property --ink-lift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.ink-plane { position: absolute; inset: 0; pointer-events: none; }
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .loader.autograph.done ~ #page-home .location::before {
+    animation: ink-arrival .37s .435s cubic-bezier(.4,0,.25,1) both;
+  }
+  .loader.autograph.done ~ #page-home .location-mark img {
+    animation: ink-handoff .075s .705s linear both;
+  }
+}
+@keyframes ink-arrival {
+  0%, 100% { --ink-lift: 0px; }
+  40% { --ink-lift: 1.75px; }
 }

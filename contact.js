@@ -4,7 +4,7 @@
     let pinned = false;
     function updateBrandLabel() {
       const zh = document.documentElement.lang === 'zh';
-      const name = pinned ? (zh ? '文与同' : 'Yutong Wen') : (zh ? 'Eaven 制作' : 'Code by Eaven');
+      const name = pinned ? 'Yutong Wen' : 'Code by Eaven';
       brand.setAttribute('aria-label', (zh ? '返回首页，' : 'Home, ') + name);
     }
     brand.addEventListener('click', event => {
@@ -20,6 +20,25 @@
   }
   const form = document.querySelector('#contact-form');
   if (form) {
+    // Wait for the mobile keyboard to finish moving before correcting a hidden field.
+    if (window.visualViewport && matchMedia('(pointer: coarse)').matches) {
+      const viewport = window.visualViewport;
+      let timer;
+      const revealField = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const field = document.activeElement;
+          if (!form.contains(field) || !field.matches('input,textarea') ||
+              viewport.scale !== 1 || innerHeight - viewport.height < 95) return;
+          const box = field.getBoundingClientRect();
+          const bottom = viewport.offsetTop + viewport.height - 20;
+          if (box.bottom > bottom && box.height < viewport.height - 40)
+            window.scrollBy({top: box.bottom - bottom, behavior: 'instant'});
+        }, 110);
+      };
+      viewport.addEventListener('resize', revealField);
+      form.addEventListener('focusin', revealField);
+    }
     const updatePlaceholders = () => {
       const chinese = document.documentElement.lang === 'zh';
       form.querySelectorAll('[data-placeholder-en]').forEach(field => {
@@ -29,7 +48,20 @@
     updatePlaceholders();
     document.addEventListener('site-language-change', updatePlaceholders);
     [form.elements.name, form.elements.message].forEach(field => field.addEventListener('input', () => field.setCustomValidity('')));
-    form.addEventListener('submit', event => {
+    const copy = document.createElement('button');
+    copy.className = 'copy-draft';
+    copy.type = 'button';
+    copy.setAttribute('aria-live', 'polite');
+    document.querySelector('.contact-send-row p').append(copy);
+    let reset;
+    const label = () => {
+      copy.textContent = document.documentElement.lang === 'zh' ? '复制邮件内容' : 'Copy draft';
+    };
+    label();
+    document.addEventListener('site-language-change', label);
+    copy.addEventListener('click', prepare);
+    form.addEventListener('submit', prepare);
+    async function prepare(event) {
       event.preventDefault();
       if (!form.reportValidity()) return;
       const data = new FormData(form);
@@ -47,40 +79,48 @@
       const body = chinese
         ? '你好，Eaven：\n\n' + message + '\n\n称呼：' + name + '\n邮箱：' + email
         : 'Hi Eaven,\n\n' + message + '\n\nName: ' + name + '\nEmail: ' + email;
+      if (event.currentTarget === copy) {
+        const text = 'eaven691qimo@outlook.com\n' + subject + '\n\n' + body;
+        try {
+          await navigator.clipboard.writeText(text);
+          copy.textContent = chinese ? '已复制' : 'Copied';
+          clearTimeout(reset);
+          reset = setTimeout(label, 2400);
+        } catch {
+          const fallback = document.createElement('dialog');
+          fallback.className = 'draft-fallback';
+          fallback.setAttribute('data-lenis-prevent', '');
+          const manual = document.createElement('textarea');
+          manual.readOnly = true;
+          manual.value = text;
+          manual.setAttribute('aria-label', copy.textContent);
+          const done = document.createElement('button');
+          done.type = 'button';
+          done.textContent = chinese ? '关闭' : 'Close';
+          done.addEventListener('click', () => fallback.close());
+          const hint = document.createElement('p');
+          hint.textContent = chinese ? '请手动复制下方内容' : 'Select and copy this draft';
+          fallback.setAttribute('aria-label', hint.textContent);
+          fallback.append(hint, manual, done);
+          document.body.append(fallback);
+          const leave = () => fallback.close();
+          document.addEventListener('site-route-start', leave, {once:true});
+          fallback.addEventListener('close', () => {
+            document.removeEventListener('site-route-start', leave);
+            fallback.remove();
+          }, {once:true});
+          fallback.showModal();
+          manual.focus();
+          manual.select();
+        }
+        return;
+      }
       const draft = document.createElement('a');
       draft.href = 'mailto:eaven691qimo@outlook.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       draft.hidden = true;
       document.body.append(draft);
       draft.click();
       draft.remove();
-    });
-  }
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    document.querySelectorAll('.site-nav .nav-magnet').forEach(zone => {
-      const link = zone.querySelector('.nav-link');
-      const label = zone.querySelector('.nav-label');
-      let targetX = 0, targetY = 0, x = 0, y = 0, frame = 0, previous = 0;
-      function animate(time) {
-        const delta = previous ? Math.min(time - previous, 40) : 16.7;
-        previous = time;
-        const ease = 1 - Math.exp(-delta / 145);
-        x += (targetX - x) * ease;
-        y += (targetY - y) * ease;
-        link.style.setProperty('--nav-x', x.toFixed(2) + 'px');
-        link.style.setProperty('--nav-y', y.toFixed(2) + 'px');
-        label.style.setProperty('--label-x', (x * .25).toFixed(2) + 'px');
-        label.style.setProperty('--label-y', (y * .25).toFixed(2) + 'px');
-        if (Math.abs(targetX - x) + Math.abs(targetY - y) > .04) frame = requestAnimationFrame(animate);
-        else { frame = 0; previous = 0; }
-      }
-      function schedule() { if (!frame) frame = requestAnimationFrame(animate); }
-      zone.addEventListener('pointermove', event => {
-        const rect = zone.getBoundingClientRect();
-        targetX = Math.max(-8, Math.min(8, (event.clientX - rect.left - rect.width / 2) * .25));
-        targetY = Math.max(-5, Math.min(5, (event.clientY - rect.top - rect.height / 2) * .22));
-        schedule();
-      });
-      zone.addEventListener('pointerleave', () => { targetX = 0; targetY = 0; schedule(); });
-    });
+    }
   }
 })();

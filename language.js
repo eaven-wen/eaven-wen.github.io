@@ -1,5 +1,5 @@
 const chinese = {
-  'Work': '经历', 'About': '关于', 'About Eaven': '关于 Eaven', 'Contact': '联系', 'Home': '首页', 'NAVIGATION': '导航',
+  'Work': '经历', 'About': '关于', 'About Eaven': '关于 Eaven', 'Contact': '联系', 'Home': '首页', 'NAVIGATION': '导航', 'LANGUAGE': '语言', 'Menu': '菜单',
   'Located in': '现居', 'Beijing': '北京', 'German Studies': '德语专业', 'Beihang University': '北京航空航天大学',
   'Yutong Wen studies German at Beihang University. Her experiences span research, international volunteering and learning across disciplines.': '文与同就读于北京航空航天大学德语专业。她的大学经历涉及社会实践、国际志愿服务与跨学科学习。',
   'German studies, international experiences, and the stories along the way.': '在语言学习与不同的经历中，记录一路上的探索。',
@@ -19,13 +19,13 @@ const chinese = {
   'Yutong Wen': '文与同', '© Yutong Wen': '© 文与同', '2026 © Edition': '2026 © 版本', 'Yutong (Eaven) Wen studies German at Beihang University. Her university experience has taken her from the classroom to research, international volunteering and study programmes in Germany.': '文与同（Eaven）就读于北京航空航天大学德语专业。大学期间，她从课堂出发，参与社会调研与国际志愿服务，也曾赴德国参加学习项目。',
   'Alongside her studies, she has served as a class representative for academic affairs and wellbeing, and trained with the university hosting group.': '她担任班级学习委员与心理委员，也参加校艺术团主持团的学习与训练。',
   'Outside university, she enjoys travel, photography and discovering new places.': '课余时间，她喜欢旅行、摄影和探索新的地方。',
-  'Let’s start a': '让我们', 'conversation': '聊聊', 'What’s your name?': '怎么称呼你？', 'What’s your email?': '你的邮箱是？', 'What would you like to talk about?': '你想聊些什么？', 'Opens your email app with a draft.': '将打开邮件应用，并生成一封草稿。', 'Send it!': '发送吧！', 'CONTACT DETAILS': '联系方式', 'Xueyuan Road Campus': '学院路校区', '37 Xueyuan Road': '学院路37号', 'Haidian District, Beijing 100191': '北京市海淀区 100191', 'Beyond the classroom': '课堂之外', 'Always exploring...': '一直在探索……', 'Phone': '电话', 'Let’s connect': '保持联系', 'Get in touch': '联系我', 'Email': '邮箱', 'VERSION': '版本', 'LOCAL TIME': '当地时间', 'Back to top ↑': '回到顶部 ↑'
+  'Let’s start a': '让我们', 'conversation': '聊聊', 'What’s your name?': '怎么称呼你？', 'What’s your email?': '你的邮箱是？', 'What would you like to talk about?': '你想聊些什么？', 'Opens your email app with a draft.': '将打开邮件应用，并生成一封草稿。', 'Send it!': '发送！', 'CONTACT DETAILS': '联系方式', 'Xueyuan Road Campus': '学院路校区', '37 Xueyuan Road': '学院路37号', 'Haidian District, Beijing 100191': '北京市海淀区 100191', 'Beyond the classroom': '课堂之外', 'Always exploring...': '一直在探索……', 'Phone': '电话', 'Let’s connect': '保持联系', 'Get in touch': '联系我', 'Email': '邮箱', 'VERSION': '版本', 'LOCAL TIME': '当地时间', 'Back to top ↑': '回到顶部 ↑'
 };
 const translatable = [];
 const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 while (walker.nextNode()) {
   const node = walker.currentNode;
-  if (node.parentElement.closest('script, .loader, .transition, .language, #clock, .intro-large, [data-copy-en]')) continue;
+  if (node.parentElement.closest('script, .loader, .transition, .language, #clock, .intro-large, .marquee, [data-copy-en]')) continue;
   const original = node.nodeValue;
   if (Object.hasOwn(chinese, original.trim())) translatable.push({ node, original, key: original.trim() });
 }
@@ -41,6 +41,7 @@ const translatableImages = Array.from(document.querySelectorAll('img[alt]'))
   .filter(image => Object.hasOwn(imageDescriptions, image.alt))
   .map(image => ({ image, original: image.alt }));
 document.querySelectorAll('.language').forEach(button => button.addEventListener('click', () => {
+  const reading = rememberPosition();
   language = language === 'en' ? 'zh' : 'en';
   document.documentElement.lang = language;
   translatable.forEach(({node, original, key}) => { node.nodeValue = language === 'zh' ? original.replace(key, chinese[key]) : original; });
@@ -53,7 +54,7 @@ document.querySelectorAll('.language').forEach(button => button.addEventListener
   document.querySelector('.menu-button').setAttribute('aria-label', language === 'zh' ? (menuOpen ? '关闭菜单' : '打开菜单') : (menuOpen ? 'Close menu' : 'Open menu'));
   document.querySelector('[data-view="list"]').setAttribute('aria-label', language === 'zh' ? '列表视图' : 'List view');
   document.querySelector('[data-view="grid"]').setAttribute('aria-label', language === 'zh' ? '网格视图' : 'Grid view');
-  document.querySelector('.location-mark').setAttribute('aria-label', language === 'zh' ? '查看签名' : 'View signature');
+  document.querySelectorAll('.location-mark, .about-orb').forEach(button => button.setAttribute('aria-label', language === 'zh' ? '查看签名' : 'View signature'));
   document.querySelector('#signature-dialog').setAttribute('aria-label', language === 'zh' ? '文与同的签名' : "Yutong Wen's signature");
   document.querySelector('.signature-close').setAttribute('aria-label', language === 'zh' ? '关闭签名' : 'Close signature');
   translatableImages.forEach(({ image, original }) => {
@@ -63,4 +64,7 @@ document.querySelectorAll('.language').forEach(button => button.addEventListener
   updateTitle();
   clock();
   window.siteMotion?.languageChanged();
+  if (reading.y > 0) restorePosition(reading);
+  history.replaceState({ ...history.state, language }, '');
 }));
+if (history.state?.language === 'zh') document.querySelector('.site-nav .language').click();
